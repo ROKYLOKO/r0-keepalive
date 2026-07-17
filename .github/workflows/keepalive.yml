@@ -1,0 +1,40 @@
+# ============================================================
+# Régimen Cero — Keep-alive de Supabase
+# Evita que el proyecto free se pause por inactividad.
+# Ubicación en tu repo: .github/workflows/keepalive.yml
+# ============================================================
+# Cómo activarlo (una sola vez):
+#   1) Creá un repo PRIVADO en GitHub (ej: "r0-keepalive") o usá uno tuyo.
+#   2) Subí este archivo en la ruta .github/workflows/keepalive.yml
+#   3) En el repo: Settings → Secrets and variables → Actions → New repository secret
+#        - Nombre: SUPABASE_URL     → valor: https://nhlhwehqeifcpgxqasnc.supabase.co
+#        - Nombre: SUPABASE_KEY     → valor: tu clave publishable
+#   4) Listo. Corre solo lunes y jueves. También lo podés disparar a mano
+#      desde la pestaña Actions → "Supabase keep-alive" → Run workflow.
+#
+# Qué hace: una consulta mínima a la tabla profiles vía REST.
+# Con RLS y sin sesión devuelve una lista vacía — no expone ningún dato —
+# pero cuenta como actividad y el proyecto no se duerme.
+# ============================================================
+
+name: Supabase keep-alive
+
+on:
+  schedule:
+    # Lunes y jueves a las 09:00 UTC (06:00 Argentina)
+    - cron: '0 9 * * 1,4'
+  workflow_dispatch: {}   # botón para correrlo a mano
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping a Supabase
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" \
+            "${{ secrets.SUPABASE_URL }}/rest/v1/profiles?select=id&limit=1" \
+            -H "apikey: ${{ secrets.SUPABASE_KEY }}" \
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_KEY }}")
+          echo "HTTP $code"
+          # 200 = vivo. Cualquier otra cosa falla el job para que te llegue aviso.
+          [ "$code" = "200" ]
